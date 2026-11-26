@@ -820,7 +820,7 @@ def create_pdf_report():
         "Unit Price",
         "Discount %",
         "Revenue",
-        "Status"
+        "Order Status"
     ]
 
     detail_data = [[
