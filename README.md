@@ -46,7 +46,7 @@ This project uses a reproducible **synthetic dataset** generated in Python. It c
 5. Open the local URL printed in the terminal, usually `http://localhost:8501`.
 
 ## Deploy
-Push `app.py`, `requirements.txt` and `README.md` to a GitHub repository. Then create an app at [Streamlit Community Cloud](https://share.streamlit.io/) and select the repository, branch and `app.py` as the entry point.
+Push `app.py`, `requirements.txt` and `README.md` to a GitHub repository. View the live dashboard: [Blinkit Business Analytics](https://blinkit-business-analytics.streamlit.app/)
 
 ## Metric definitions
 - **Net revenue:** Revenue from delivered orders after illustrative discounts.
