@@ -4,6 +4,21 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 from datetime import date, timedelta
+from io import BytesIO
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    LongTable
+)
 
 # ------------------------------------------------------------
 # Blinkit Business & Sales Analytics
@@ -583,22 +598,311 @@ elif page == "About Project":
         "definitions, data-quality checks and appropriate privacy controls."
     )
 
+# ---------------------- PDF REPORT DOWNLOAD ------------------
+
+def create_pdf_report():
+
+    buffer = BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=12 * mm,
+        leftMargin=12 * mm,
+        topMargin=15 * mm,
+        bottomMargin=15 * mm
+    )
+
+    styles = getSampleStyleSheet()
+
+    title_style = ParagraphStyle(
+        "ReportTitle",
+        parent=styles["Title"],
+        fontSize=20,
+        textColor=colors.HexColor("#202124"),
+        alignment=TA_CENTER,
+        spaceAfter=8
+    )
+
+    subtitle_style = ParagraphStyle(
+        "ReportSubtitle",
+        parent=styles["Normal"],
+        fontSize=9,
+        textColor=colors.HexColor("#666666"),
+        alignment=TA_CENTER,
+        spaceAfter=15
+    )
+
+    heading_style = ParagraphStyle(
+        "SectionHeading",
+        parent=styles["Heading2"],
+        fontSize=12,
+        textColor=colors.HexColor("#202124"),
+        spaceBefore=12,
+        spaceAfter=7
+    )
+
+    story = []
+
+    # Report title
+    story.append(
+        Paragraph(
+            "Blinkit Business &amp; Sales Analytics Report",
+            title_style
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "Independent Data Analyst Portfolio Project | 2025",
+            subtitle_style
+        )
+    )
+
+    # Reporting period
+    story.append(
+        Paragraph(
+            f"<b>Reporting Period:</b> {start_date:%d %b %Y} "
+            f"to {end_date:%d %b %Y}",
+            styles["Normal"]
+        )
+    )
+
+    story.append(Spacer(1, 10))
+
+    # Selected filters
+    story.append(Paragraph("Selected Filters", heading_style))
+
+    filter_data = [
+        ["Filter", "Selected Values"],
+        ["Cities", ", ".join(selected_cities) or "None"],
+        ["Categories", ", ".join(selected_categories) or "None"],
+        ["Order Status", ", ".join(selected_status) or "None"]
+    ]
+
+    filter_table = Table(filter_data, colWidths=[100, 550])
+
+    filter_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F7D417")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#202124")),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6)
+    ]))
+
+    story.append(filter_table)
+
+    # KPI calculations
+    story.append(Paragraph("Executive Summary", heading_style))
+
+    kpi_data = [
+        ["Metric", "Value", "Metric", "Value"],
+        ["Net Revenue", f"Rs. {total_revenue:,.2f}",
+         "Total Orders", f"{total_orders:,}"],
+
+        ["Average Order Value", f"Rs. {aov:,.2f}",
+         "Unique Customers", f"{customers:,}"],
+
+        ["Average Delivery Time", f"{avg_delivery:.1f} min",
+         "Cancellation Rate", f"{cancel_rate:.1f}%"],
+
+        ["Repeat Customer Share", f"{retention:.1f}%",
+         "Delivered Orders", f"{completed_orders:,}"]
+    ]
+
+    kpi_table = Table(
+        kpi_data,
+        colWidths=[150, 170, 150, 170]
+    )
+
+    kpi_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#202124")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F7F8FA")),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8)
+    ]))
+
+    story.append(kpi_table)
+
+    # Category-wise revenue
+    story.append(Paragraph("Revenue by Category", heading_style))
+
+    category_summary = (
+        delivered.groupby("Category", as_index=False)["Revenue"]
+        .sum()
+        .sort_values("Revenue", ascending=False)
+    )
+
+    category_data = [["Category", "Net Revenue (Rs.)"]]
+
+    for _, row in category_summary.iterrows():
+        category_data.append([
+            str(row["Category"]),
+            f"{row['Revenue']:,.2f}"
+        ])
+
+    category_table = Table(category_data, colWidths=[300, 180])
+
+    category_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F7D417")),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("ALIGN", (1, 1), (1, -1), "RIGHT"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6)
+    ]))
+
+    story.append(category_table)
+
+    # City-wise performance
+    story.append(Paragraph("City-wise Performance", heading_style))
+
+    city_summary = (
+        delivered.groupby("City", as_index=False)
+        .agg(
+            Orders=("Order ID", "nunique"),
+            Revenue=("Revenue", "sum"),
+            Avg_Delivery=("Delivery Time (min)", "mean")
+        )
+        .sort_values("Revenue", ascending=False)
+    )
+
+    city_data = [
+        ["City", "Delivered Orders", "Revenue (Rs.)", "Avg Delivery (min)"]
+    ]
+
+    for _, row in city_summary.iterrows():
+        city_data.append([
+            str(row["City"]),
+            f"{row['Orders']:,}",
+            f"{row['Revenue']:,.2f}",
+            f"{row['Avg_Delivery']:.1f}"
+        ])
+
+    city_table = Table(
+        city_data,
+        colWidths=[140, 130, 180, 150]
+    )
+
+    city_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#202124")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6)
+    ]))
+
+    story.append(city_table)
+
+    # Detailed filtered records
+    story.append(Paragraph("Detailed Order Records", heading_style))
+
+    detail_columns = [
+        "Order ID",
+        "Order Date",
+        "City",
+        "Product",
+        "Category",
+        "Quantity",
+        "Unit Price",
+        "Discount %",
+        "Revenue",
+        "Status"
+    ]
+
+    detail_data = [[
+        "Order ID", "Date", "City", "Product", "Category",
+        "Qty", "Price", "Disc.", "Revenue", "Status"
+    ]]
+
+    for _, row in filtered[detail_columns].iterrows():
+        detail_data.append([
+            str(row["Order ID"]),
+            row["Order Date"].strftime("%d-%m-%Y"),
+            str(row["City"]),
+            str(row["Product"]),
+            str(row["Category"]),
+            str(row["Quantity"]),
+            f"{row['Unit Price']:.2f}",
+            f"{row['Discount %']}%",
+            f"{row['Revenue']:.2f}",
+            str(row["Order Status"])
+        ])
+
+    detail_table = LongTable(
+        detail_data,
+        colWidths=[52, 60, 58, 90, 100, 30, 52, 40, 60, 58],
+        repeatRows=1
+    )
+
+    detail_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#202124")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#CCCCCC")),
+        ("FONTSIZE", (0, 0), (-1, -1), 6),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+         [colors.white, colors.HexColor("#F4F5F7")]),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4)
+    ]))
+
+    story.append(detail_table)
+
+    # Disclaimer
+    story.append(Spacer(1, 15))
+
+    story.append(
+        Paragraph(
+            "<b>Data Disclaimer:</b> This is an independent portfolio "
+            "project using synthetic illustrative data. It does not "
+            "represent Blinkit's actual internal business data or "
+            "verified company performance.",
+            styles["Normal"]
+        )
+    )
+
+    doc.build(story)
+
+    buffer.seek(0)
+    return buffer.getvalue()
+
+
 # ---------------------- DOWNLOAD / FOOTER ------------------
 
 st.markdown("---")
+
 left, right = st.columns([3, 1])
+
 with left:
     st.markdown(
-        '<div class="small-note">Independent portfolio project • Illustrative synthetic dataset • '
+        '<div class="small-note">Independent portfolio project • '
+        'Illustrative synthetic dataset • '
         'Not affiliated with or endorsed by Blinkit.</div>',
         unsafe_allow_html=True
     )
+
 with right:
-    csv_bytes = filtered.to_csv(index=False).encode("utf-8")
+    pdf_bytes = create_pdf_report()
+
     st.download_button(
-        "Download filtered data",
-        data=csv_bytes,
-        file_name="blinkit_filtered_analysis.csv",
-        mime="text/csv",
+        label="Download PDF Report",
+        data=pdf_bytes,
+        file_name="blinkit_business_analytics_report.pdf",
+        mime="application/pdf",
         use_container_width=True
     )
